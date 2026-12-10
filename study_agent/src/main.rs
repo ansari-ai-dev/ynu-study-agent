@@ -1,12 +1,13 @@
-//! YNU Study Agent - Phase 1: prove that the model can ask for a tool.
+//! YNU Study Agent - Phase 2: the full ReAct loop with two tools.
 //!
-//! Run:  cargo run
-//! Or:   cargo run -- "your own question here"
+//! Run interactively:   cargo run
+//! One question only:   cargo run -- "What is 12.5% of 840?"
 
-// Many modules are not used yet. Phase 2 removes this line.
+// Some code (guardrails, memory, later tools) is not used yet. Removed in Phase 4.
 #![allow(dead_code)]
 
 mod agent;
+mod async_util;
 mod config;
 mod error;
 mod guardrails;
@@ -14,14 +15,17 @@ mod llm;
 mod memory;
 mod tools;
 
-use serde_json::{json, Value};
+use std::io::{self, Write};
 
+use crate::agent::react_loop::Agent;
 use crate::config::Config;
 use crate::error::AgentError;
 use crate::llm::client::LlmClient;
-use crate::llm::types::{tool_spec, ChatMessage};
+use crate::tools::calc::CalculatorTool;
+use crate::tools::gpa_tool::GpaTool;
+use crate::tools::registry::ToolRegistry;
+use crate::tools::Typed;
 
-// `#[tokio::main]` turns `async fn main` into a normal main that starts the tokio runtime.
 #[tokio::main]
 async fn main() {
     if let Err(e) = run().await {
@@ -32,62 +36,45 @@ async fn main() {
 
 async fn run() -> Result<(), AgentError> {
     let cfg = Config::from_env()?;
-    println!("Model: {}   Base URL: {}", cfg.model, cfg.base_url);
 
-    // The question comes from the command line, or a default one.
-    let question = std::env::args()
-        .nth(1)
-        .unwrap_or_else(|| "What is 12.5% of 840?".to_string());
+    let mut tools = ToolRegistry::default();
+    tools.register(Box::new(Typed(CalculatorTool)));
+    tools.register(Box::new(Typed(GpaTool)));
 
-    // 1) Tell the model which tools exist. The DESCRIPTION is what the model reads
-    //    when it decides whether to use the tool, so write it carefully.
-    let tools: Vec<Value> = vec![tool_spec(
-        "calculate",
-        "Evaluate an arithmetic expression exactly and return the number. \
-         Use it for any calculation instead of computing in your head.",
-        json!({
-            "type": "object",
-            "properties": {
-                "expression": {
-                    "type": "string",
-                    "description": "Arithmetic expression, e.g. \"840 * 0.125\""
-                }
-            },
-            "required": ["expression"]
-        }),
-    )];
+    let mut agent = Agent::new(LlmClient::new(&cfg)?, tools, cfg.max_iterations);
+    agent.verbose = true;
 
-    // 2) The conversation so far.
-    let messages = vec![
-        ChatMessage::system("You are a helpful study assistant. Use tools when they help."),
-        ChatMessage::user(&question),
-    ];
+    // One-shot mode: the question was given on the command line.
+    if let Some(question) = std::env::args().nth(1) {
+        let answer = agent.run_turn(&question).await?;
+        println!("\nAgent> {answer}");
+        return Ok(());
+    }
 
-    // 3) Send it.
-    let client = LlmClient::new(&cfg)?;
-    println!("Question: {question}\nCalling the model ...\n");
-    let raw = client.chat_raw(&messages, Some(&tools)).await?;
-
-    // 4) Show the raw JSON so you can see exactly what the model returned.
-    let value: Value = serde_json::from_str(&raw)?;
-    println!("----- RAW REPLY -----\n{}\n---------------------\n", serde_json::to_string_pretty(&value)?);
-
-    // 5) Parse it into typed structs and explain it.
-    let reply: crate::llm::types::ChatResponse = serde_json::from_str(&raw)?;
-    let choice = reply.choices.into_iter().next().ok_or(AgentError::EmptyReply)?;
-    println!("finish_reason: {}", choice.finish_reason.as_deref().unwrap_or("?"));
-
-    match choice.message.tool_calls {
-        Some(calls) if !calls.is_empty() => {
-            for call in calls {
-                println!("TOOL CALL REQUESTED -> {}({})   [id: {}]", call.function.name, call.function.arguments, call.id);
-            }
-            println!("\nSUCCESS: the model decided to use a tool. In Phase 2 we will run it and loop.");
+    // Interactive mode: the same agent (and its history) lives for the whole session.
+    println!("YNU Study Agent ({}). Ask me anything; type `exit` to quit.", cfg.model);
+    loop {
+        print!("\nYou> ");
+        io::stdout().flush()?;
+        let mut line = String::new();
+        if io::stdin().read_line(&mut line)? == 0 {
+            break; // end of input (Ctrl+Z / Ctrl+D)
         }
-        _ => {
-            println!("The model answered directly (no tool): {}", choice.message.content.unwrap_or_default());
+        let input = line.trim();
+        if input.is_empty() {
+            continue;
+        }
+        if input.eq_ignore_ascii_case("exit") || input.eq_ignore_ascii_case("quit") {
+            break;
+        }
+        match agent.run_turn(input).await {
+            Ok(answer) => println!("\nAgent> {answer}"),
+            Err(AgentError::IterationLimit(n)) => {
+                println!("\nAgent> I stopped after {n} steps without a final answer. Please rephrase or simplify.")
+            }
+            Err(e) => println!("\nAgent> Sorry, something went wrong: {e}"),
         }
     }
-    println!("tokens used: {} (prompt {}, completion {})", reply.usage.total_tokens, reply.usage.prompt_tokens, reply.usage.completion_tokens);
+    println!("Goodbye!");
     Ok(())
 }

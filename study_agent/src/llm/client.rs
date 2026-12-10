@@ -4,9 +4,12 @@ use std::time::Duration;
 
 use serde_json::Value;
 
+use crate::agent::message::{from_reply, to_wire, Message};
+use crate::async_util::BoxFuture;
 use crate::config::Config;
 use crate::error::AgentError;
 use crate::llm::types::{ChatMessage, ChatRequest, ChatResponse};
+use crate::llm::LlmBackend;
 
 pub struct LlmClient {
     http: reqwest::Client,
@@ -67,5 +70,22 @@ impl LlmClient {
     ) -> Result<ChatResponse, AgentError> {
         let text = self.chat_raw(messages, tools).await?;
         Ok(serde_json::from_str(&text)?)
+    }
+}
+
+impl LlmBackend for LlmClient {
+    fn complete<'a>(
+        &'a self,
+        history: &'a [Message],
+        tools: &'a [Value],
+    ) -> BoxFuture<'a, Result<Vec<Message>, AgentError>> {
+        Box::pin(async move {
+            // Agent-level messages -> wire JSON, call the API, wire reply -> agent-level messages.
+            let wire = to_wire(history);
+            let tool_list = if tools.is_empty() { None } else { Some(tools) };
+            let response = self.chat(&wire, tool_list).await?;
+            let choice = response.choices.into_iter().next().ok_or(AgentError::EmptyReply)?;
+            Ok(from_reply(choice.message))
+        })
     }
 }

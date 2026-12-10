@@ -1,18 +1,16 @@
-//! One error type for the whole agent.
+//! Error types.
 //!
-//! Every fallible function returns `Result<T, AgentError>`. The `?` operator converts
-//! library errors (reqwest, serde_json) into `AgentError` automatically via `#[from]`,
-//! so errors travel up to `main` instead of crashing with `unwrap()`.
+//! * `AgentError` - problems that stop a whole request (network, API status, bad config ...).
+//! * `ToolError`  - problems inside ONE tool call. These never stop the agent: the loop turns
+//!   them into a text "observation" so the model can read the message and try again.
 
 use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum AgentError {
-    /// A required setting is missing from the environment / `.env` file.
     #[error("missing environment variable `{0}` (copy .env.example to .env and fill it in)")]
     MissingEnv(String),
 
-    /// A setting exists but its value cannot be used (e.g. not a number).
     #[error("invalid value for `{name}`: {reason}")]
     InvalidEnv { name: String, reason: String },
 
@@ -20,19 +18,50 @@ pub enum AgentError {
     #[error("network error: {0}")]
     Network(#[from] reqwest::Error),
 
-    /// The server answered, but with an error status (401 bad key, 402 no balance, 400 bad request ...).
+    /// The server answered with an error status (401 bad key, 402 no balance, 429, 5xx ...).
     #[error("API returned HTTP {status}: {body}")]
     Api { status: u16, body: String },
 
-    /// The reply was not the JSON shape we expected.
     #[error("could not parse the model reply: {0}")]
     Parse(#[from] serde_json::Error),
 
-    /// The reply parsed but contained no answer.
     #[error("the model reply contained no choices")]
     EmptyReply,
 
-    /// Input given to a tool is outside the allowed range (used by the GPA tool now, all tools later).
+    /// Input outside the allowed range (used by the GPA maths).
     #[error("invalid input: {0}")]
     InvalidInput(String),
+
+    /// The loop used all its steps without the model giving a final answer.
+    #[error("stopped after {0} steps without a final answer")]
+    IterationLimit(usize),
+
+    #[error("input/output error: {0}")]
+    Io(#[from] std::io::Error),
+}
+
+impl AgentError {
+    /// Is it worth trying the same request again? Timeouts, connection problems,
+    /// rate limits (429) and server errors (5xx) are temporary. A wrong key (401) or a
+    /// bad request (400) will fail the same way every time, so we do NOT retry those.
+    pub fn is_retryable(&self) -> bool {
+        match self {
+            AgentError::Network(e) => e.is_timeout() || e.is_connect(),
+            AgentError::Api { status, .. } => *status == 429 || *status >= 500,
+            _ => false,
+        }
+    }
+}
+
+#[derive(Debug, Error)]
+pub enum ToolError {
+    #[error("unknown tool `{name}`. Available tools: {available}")]
+    UnknownTool { name: String, available: String },
+
+    #[error("bad arguments: {0}")]
+    BadArguments(String),
+
+    /// The tool ran but could not do what was asked. The text is written for the model to read.
+    #[error("{0}")]
+    Failed(String),
 }

@@ -29,6 +29,18 @@ impl ChatMessage {
     pub fn user(text: &str) -> Self {
         Self::plain("user", text)
     }
+    pub fn assistant(text: &str) -> Self {
+        Self::plain("assistant", text)
+    }
+    /// A tool result: `tool_call_id` links it to the call it answers.
+    pub fn tool(tool_call_id: &str, text: &str) -> Self {
+        ChatMessage {
+            role: "tool".to_string(),
+            content: Some(text.to_string()),
+            tool_calls: None,
+            tool_call_id: Some(tool_call_id.to_string()),
+        }
+    }
     fn plain(role: &str, text: &str) -> Self {
         ChatMessage {
             role: role.to_string(),

@@ -42,3 +42,13 @@ Write 5 lines answering: (1) what does the agent loop do, step by step? (2) why 
 `tool_calls[].function.arguments` a *string*? (3) what does `.await` do?
 (4) why do we reuse one `reqwest::Client`? (5) what ends the loop?
 These are exactly the questions the teacher can ask in the defense.
+
+Agent loop step-by-step: The loop sends the conversation history and available tools to the DeepSeek API, receives the response, and checks if the model wants to call a tool. If it does, the loop parses the tool arguments, executes the corresponding local Rust function, appends the tool's result back into the message history, and repeats. If the model returns a final text answer instead, the loop ends.
+
+Why tool_calls[].function.arguments is a string: Because the API returns a JSON-encoded string representing the arguments (e.g., "{\"query\":\"rust\"}"), not a pre-parsed object. This allows the model to generate arguments incrementally during streaming and lets the client validate the JSON before deserializing it into a strongly-typed Rust struct. You must explicitly serde_json::from_str it.
+
+What .await does: It suspends the current async task (without blocking the OS thread) until the future completes—such as an HTTP request finishing or a file being read. The Rust runtime can run other tasks in the meantime, and execution resumes at that point once the result is ready.
+
+Why reuse one reqwest::Client: A reqwest::Client holds an internal connection pool and TLS session cache. Creating a new client for every request would force new TCP/TLS handshakes, wasting time and resources. Reusing one client enables HTTP keep-alive and connection reuse across all API calls, which is critical for performance in a loop.
+
+What ends the loop: The loop ends when the model's response contains no tool_calls (i.e., it returns a plain assistant message) or when a safety limit like MAX_ITERATIONS is reached. You must also break on API errors or malformed tool arguments to prevent infinite loops.

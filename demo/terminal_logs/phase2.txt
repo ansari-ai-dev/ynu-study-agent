@@ -1,0 +1,47 @@
+
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run -- "What is 12.5% of 840?"
+   Compiling study_agent v0.1.0 (F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.67s                                                               
+     Running `target\debug\study_agent.exe "What is 12.5% of 840?"`
+[step 1] model requested tool: calculate({"expression": "840 * 0.125"})
+[step 1] observation from calculate: 105
+[step 2] final answer
+
+Agent> 12.5% of 840 is 105.
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.33s
+     Running `target\debug\study_agent.exe`
+YNU Study Agent (deepseek-flash). Ask me anything; type `exit` to quit.
+
+You> My scores: Rust 3 credits 90, Math 5 credits 70, English 2 credits 85. What is my GPA?
+[step 1] model requested tool: gpa_calculator({"courses": [{"name": "Rust", "credits": 3, "score": 90}, {"name": "Math", "credits": 5, "score": 70}, {"name": "English", "credits": 2, "score": 85}]})
+[step 1] observation from gpa_calculator: Rust: score 90 -> GPA 4 (3 credits) | Math: score 70 -> GPA 2 (5 credits) | English: score 85 -> GPA 3.5 (2 credits) | Weighted GPA: 2.9 (total credits 10)
+[step 2] final answer
+
+Agent> Your credit-weighted GPA is **2.9** (10 credits total).
+
+| Course | Credits | Score | GPA |
+|---|---|---|---|
+| Rust | 3 | 90 | 4.0 |
+| Math | 5 | 70 | 2.0 |
+| English | 2 | 85 | 3.5 |
+
+Math (5 credits at 2.0) pulls your average down the most — improving it would raise your GPA fastest.
+
+You> If I get 95 in Rust instead of 90, how much does my GPA change?
+[step 1] model requested tool: gpa_calculator({"courses": [{"credits": 3, "name": "Rust", "score": 95}, {"credits": 5, "name": "Math", "score": 70}, {"credits": 2, "name": "English", "score": 85}]})
+[step 1] observation from gpa_calculator: Rust: score 95 -> GPA 4 (3 credits) | Math: score 70 -> GPA 2 (5 credits) | English: score 85 -> GPA 3.5 (2 credits) | Weighted GPA: 2.9 (total credits 10)
+[step 2] final answer
+
+Agent> No change — your GPA stays at **2.9**.
+
+That's because scores of 90 and 95 both map to a GPA of 4.0 under the YNU rule (90–100 → 4.0). Rust is already at the top of the scale, so extra points there don't help. To raise your GPA you'd need to improve Math or English.
+
+You> Say hello in one sentence.
+[step 1] final answer
+
+Agent> Hello! 👋 Good luck with your studies.
+
+You> exit
+Goodbye!
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 
