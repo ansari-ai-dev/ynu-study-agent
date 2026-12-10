@@ -45,3 +45,8 @@ Agent> Hello! 👋 Good luck with your studies.
 You> exit
 Goodbye!
 PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 
+
+
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project> cargo run -- "Use the calculate tool with exactly this expression: 12.5% of 840"
+error: could not find `Cargo.toml` in `F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project` or any parent directory
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project> 

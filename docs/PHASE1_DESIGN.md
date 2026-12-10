@@ -63,3 +63,10 @@ The tests store only (credits, score) pairs - no course names.
 4. **Errors become observations.** A failing tool does not crash the agent; its error text is
    sent back to the model, which can retry with corrected arguments.
 5. **Secrets only in `.env`.** `Config` has no `Debug` derive so the key cannot be printed by accident.
+
+Answer 5: what ends the loop (corrected)
+
+A plain-text reply. The model answers with no tool call. That is the normal ending.
+The step limit. After 6 model calls with no final answer, we stop and show a friendly message.
+A permanent API error. A wrong key or no balance fails the same way every time, so retrying is pointless.
+Temporary errors come first. A timeout, a rate limit or a server error is retried up to 2 more times before we give up.
