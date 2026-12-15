@@ -1,0 +1,10 @@
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project> cd study_agent
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run -- "Use the calculate tool with exactly this expression: 12.5% of 840"
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.91s
+     Running `target\debug\study_agent.exe "Use the calculate tool with exactly this expression: 12.5% of 840"`
+[step 1] model requested tool: calculate({"expression": "12.5% * 840"})
+[step 1] observation from calculate: 105
+[step 2] final answer
+
+Agent> 12.5% of 840 = **105**
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 
