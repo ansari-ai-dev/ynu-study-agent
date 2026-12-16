@@ -1,12 +1,15 @@
 //! Tools module: the `Tool` trait, the typed-argument helper, and the concrete tools.
 //!
 //! Two traits, one adapter:
-//! * `Tool`      - object safe (no generics), so the registry can store `Box<dyn Tool>`.
-//!                 It receives arguments as raw `serde_json::Value`.
-//! * `TypedTool` - what we actually write for each tool. It has an associated type `Args`,
-//!                 so `run` receives a real Rust struct, never loose JSON.
-//! * `Typed<T>`  - adapter: turns any `TypedTool` into a `Tool` by deserializing the JSON into
-//!                 `T::Args` first. Wrong or missing fields become a readable `BadArguments` error.
+//!
+//! ```text
+//! Tool      - object safe (no generics), so the registry can store Box<dyn Tool>.
+//!             It receives arguments as raw serde_json::Value.
+//! TypedTool - what we actually write for each tool. It has an associated type Args,
+//!             so run() receives a real Rust struct, never loose JSON.
+//! Typed<T>  - adapter: turns any TypedTool into a Tool by deserializing the JSON into
+//!             T::Args first. Wrong or missing fields become a readable BadArguments error.
+//! ```
 
 pub mod calc;
 pub mod gpa;

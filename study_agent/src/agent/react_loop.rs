@@ -1,12 +1,15 @@
 //! The hand-written ReAct loop (Reason -> Act -> Observe).
 //!
 //! One call to `run_turn` handles one user message:
-//!   1. add the user message to the history
-//!   2. ask the model (with retry on temporary network/server errors)
-//!   3. no tool calls?  -> the text is the final answer, STOP
-//!   4. tool calls?     -> run them (concurrently), add every result to the history as an
-//!                         observation (errors included), go back to 2
-//!   5. after `max_iterations` model calls without a final answer -> stop with IterationLimit
+//!
+//! ```text
+//! 1. add the user message to the history
+//! 2. ask the model (with retry on temporary network/server errors)
+//! 3. no tool calls?  -> the text is the final answer, STOP
+//! 4. tool calls?     -> run them (concurrently), add every result to the history as an
+//!                       observation (errors included), then go back to step 2
+//! 5. after `max_iterations` model calls without a final answer -> stop with IterationLimit
+//! ```
 //!
 //! The model decides which tool to call and when to stop; this code only does the bookkeeping.
 

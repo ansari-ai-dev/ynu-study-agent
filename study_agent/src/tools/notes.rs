@@ -35,7 +35,7 @@ fn tokens(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for word in text.split(|c: char| !c.is_alphanumeric()) {
         let word = word.to_lowercase();
-        if (word.chars().count() >= 2 || word.chars().any(|c| !c.is_ascii())) && !out.contains(&word) {
+        if (word.chars().count() >= 2 || !word.is_ascii()) && !out.contains(&word) {
             out.push(word);
         }
     }
@@ -95,7 +95,7 @@ pub fn search(files: &[(String, String)], query: &str, limit: usize) -> Vec<Hit>
             }
         }
     }
-    hits.sort_by(|a, b| b.score.cmp(&a.score)); // stable: equal scores keep file order
+    hits.sort_by_key(|h| std::cmp::Reverse(h.score)); // stable: equal scores keep file order
     hits.truncate(limit);
     hits
 }
