@@ -3,6 +3,7 @@
 
 use crate::error::AgentError;
 use std::env;
+use std::path::PathBuf;
 
 pub struct Config {
     pub api_key: String,
@@ -10,6 +11,10 @@ pub struct Config {
     pub model: String,
     pub max_iterations: usize,
     pub timeout_secs: u64,
+    /// JSON file where the to-do list is stored.
+    pub todo_file: PathBuf,
+    /// Folder with your Markdown course notes.
+    pub notes_dir: PathBuf,
 }
 
 // Note: we deliberately do NOT derive `Debug` for Config, so the API key can never be
@@ -27,6 +32,8 @@ impl Config {
             model: optional("DEEPSEEK_MODEL", "deepseek-flash"),
             max_iterations: parse_or("MAX_ITERATIONS", 6)?,
             timeout_secs: parse_or("REQUEST_TIMEOUT_SECS", 30)?,
+            todo_file: PathBuf::from(optional("TODO_FILE", "data/todos.json")),
+            notes_dir: PathBuf::from(optional("NOTES_DIR", "data/notes")),
         })
     }
 }

@@ -20,11 +20,21 @@ use crate::error::AgentError;
 use crate::llm::LlmBackend;
 use crate::tools::registry::ToolRegistry;
 
-const SYSTEM_PROMPT: &str = "You are YNU Study Agent, a concise assistant for university students. \
+/// The instructions sent with every request. Includes today's date, because the model cannot
+/// know it and the to-do tool needs real dates.
+fn system_prompt(today: chrono::NaiveDate) -> String {
+    format!(
+        "You are YNU Study Agent, a concise assistant for university students. Today is {} ({}). \
 You have tools. Rules: (1) use `calculate` for ANY arithmetic and `gpa_calculator` for ANY GPA question - \
-never compute numbers yourself; (2) if a tool result starts with ERROR, read the message, fix your \
-arguments and call the tool again; (3) if no tool is needed, answer directly; (4) answer in the same \
-language the user writes in, briefly and clearly.";
+never compute numbers yourself; (2) use `todo_manager` for tasks and deadlines, with dates written as \
+YYYY-MM-DD and worked out from today's date; (3) use `note_search` when the question is about the \
+student's own course notes; (4) if a tool result starts with ERROR, read the message, fix your \
+arguments and call the tool again; (5) if no tool is needed, answer directly; (6) answer in the same \
+language the user writes in, briefly and clearly.",
+        today.format("%Y-%m-%d"),
+        today.format("%A")
+    )
+}
 
 /// 1 first try + 2 retries.
 const MAX_ATTEMPTS: u32 = 3;
@@ -46,7 +56,7 @@ impl<B: LlmBackend> Agent<B> {
         Agent {
             backend,
             tools,
-            history: vec![Message::System(SYSTEM_PROMPT.to_string())],
+            history: vec![Message::System(system_prompt(chrono::Local::now().date_naive()))],
             max_iterations,
             verbose: false,
             tool_timeout: Duration::from_secs(10),

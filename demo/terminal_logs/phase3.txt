@@ -1,0 +1,62 @@
+
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run
+   Compiling study_agent v0.1.0 (F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.16s                                                              
+     Running `target\debug\study_agent.exe`
+Tools: calculate, gpa_calculator, note_search, todo_manager
+YNU Study Agent (deepseek-flash). Ask me anything; type `exit` to quit.
+
+You> Add a to-do called Submit report with the due date written exactly as "next Friday"
+[step 1] model requested tool: todo_manager({"action": "add", "due": "2026-12-18", "title": "Submit report"})
+[step 1] observation from todo_manager: Added #1: Submit report (priority medium, due 2026-12-18)
+[step 2] final answer
+
+Agent> Added: **#1 Submit report** — due **2026-12-18** (Friday), priority medium.
+
+Note: I converted "next Friday" into the actual date since the list stores dates as YYYY-MM-DD. Today is Wednesday 2026-12-16, so I used the coming Friday, 2026-12-18. If you meant Friday of next week (2026-12-25), let me know and I'll update it.
+
+You> Show my to-do list.
+[step 1] model requested tool: todo_manager({"action": "list"})
+[step 1] observation from todo_manager: #1 [ ] Submit report | due 2026-12-18 | priority medium
+[step 2] final answer
+
+Agent> Your to-do list:
+
+- **#1 [ ] Submit report** — due 2026-12-18, priority medium
+
+That's the only item.
+
+You> My scores: Rust 3 credits 90, Math 5 credits 70, English 2 credits 85. Calculate my GPA, then add a to-do to improve my weakest course, due in one week.
+[step 1] model requested tool: gpa_calculator({"courses": [{"name": "Rust", "credits": 3, "score": 90}, {"name": "Math", "credits": 5, "score": 70}, {"name": "English", "credits": 2, "score": 85}]})
+[step 1] observation from gpa_calculator: Rust: score 90 -> GPA 4 (3 credits) | Math: score 70 -> GPA 2 (5 credits) | English: score 85 -> GPA 3.5 (2 credits) | Weighted GPA: 2.9 (total credits 10)
+[step 2] model requested tool: todo_manager({"action": "add", "due": "2026-12-23", "priority": "high", "title": "Improve Math (weakest course, GPA 2.0)"})
+[step 2] observation from todo_manager: Added #2: Improve Math (weakest course, GPA 2.0) (priority high, due 2026-12-23)
+[step 3] final answer
+
+Agent> **GPA results:**
+| Course | Credits | Score | GPA |
+|---|---|---|---|
+| Rust | 3 | 90 | 4.0 |
+| Math | 5 | 70 | 2.0 |
+| English | 2 | 85 | 3.5 |
+
+**Weighted GPA: 2.9** (10 credits total)
+
+Weakest course: **Math** (GPA 2.0, and it carries the most credits, so it pulls your GPA down most).
+
+Added to-do: **#2 Improve Math (weakest course, GPA 2.0)** — due 2026-12-23, priority high.
+
+You> What do my notes say about ownership?
+[step 1] model requested tool: note_search({"query": "ownership"})
+[step 1] observation from note_search: Found 3 matching passage(s): | 1) ownership.md > Why ownership exists: Rust manages memory without a garbage collector and without manual freeing. The compiler checks a set of ownership rules at compile time, so ownership adds no cost while the program runs. | 2) ownership.md > Move and copy: Writing let s2 = s1 for a String moves ownership to s2, and s1 can no longer be used. This prevents a double free. Using s1 afterwards gives compiler error E0382, borrow of moved value. Simple types such as integers are copied instead, because they have a fixed size and live on the stack. | 3) ownership.md > Borrowing: A reference borrows a value without taking ownership. You may have many shared references (&T) or exactly one mutable reference (&mut T) at a time, but never both. This rule prevents data races at compile time.
+[step 2] final answer
+
+Agent> Your notes (`ownership.md`) cover three points:
+
+1. **Why ownership exists** — Rust manages memory with no garbage collector and no manual freeing. The compiler checks ownership rules at compile time, so there's zero runtime cost.
+2. **Move and copy** — `let s2 = s1` on a `String` *moves* ownership; `s1` becomes unusable (compiler error E0382, "borrow of moved value"), which prevents a double free. Simple fixed-size types like integers are *copied* instead (stack).
+3. **Borrowing** — a reference borrows without taking ownership: many shared references `&T` **or** exactly one mutable `&mut T`, never both — preventing data races at compile time.
+
+You> exit
+Goodbye!
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 

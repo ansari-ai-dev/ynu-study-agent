@@ -1,4 +1,4 @@
-//! YNU Study Agent - Phase 2: the full ReAct loop with two tools.
+//! YNU Study Agent - Phase 3: the ReAct loop with four tools.
 //!
 //! Run interactively:   cargo run
 //! One question only:   cargo run -- "What is 12.5% of 840?"
@@ -23,7 +23,9 @@ use crate::error::AgentError;
 use crate::llm::client::LlmClient;
 use crate::tools::calc::CalculatorTool;
 use crate::tools::gpa_tool::GpaTool;
+use crate::tools::notes::NoteSearchTool;
 use crate::tools::registry::ToolRegistry;
+use crate::tools::todo::TodoTool;
 use crate::tools::Typed;
 
 #[tokio::main]
@@ -40,6 +42,9 @@ async fn run() -> Result<(), AgentError> {
     let mut tools = ToolRegistry::default();
     tools.register(Box::new(Typed(CalculatorTool)));
     tools.register(Box::new(Typed(GpaTool)));
+    tools.register(Box::new(Typed(TodoTool::new(cfg.todo_file.clone()))));
+    tools.register(Box::new(Typed(NoteSearchTool::new(cfg.notes_dir.clone()))));
+    println!("Tools: {}", tools.names().join(", "));
 
     let mut agent = Agent::new(LlmClient::new(&cfg)?, tools, cfg.max_iterations);
     agent.verbose = true;
