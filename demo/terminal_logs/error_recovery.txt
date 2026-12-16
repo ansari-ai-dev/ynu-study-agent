@@ -8,3 +8,58 @@ PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Proje
 
 Agent> 12.5% of 840 = **105**
 PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 
+
+
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running `target\debug\study_agent.exe`
+Tools: calculate, gpa_calculator, note_search, todo_manager
+YNU Study Agent (deepseek-flash). Ask me anything; type `exit` to quit.
+
+You> Use the calculate tool with exactly this expression: 840 * 12.5 percent
+[step 1] model requested tool: calculate({"expression": "840 * 12.5 percent"})
+[step 1] observation from calculate: ERROR: cannot evaluate `840 * 12.5 percent`: unexpected character `p` (only numbers and + - * / ^ ( ) % are allowed)
+[step 2] model requested tool: calculate({"expression": "840 * 12.5%"})
+[step 2] observation from calculate: 105
+[step 3] final answer
+
+Agent> 840 × 12.5% = **105**
+
+You> Add a to-do called Final exam prep due on 31 February 2027
+[step 1] model requested tool: todo_manager({"action": "add", "due": "2027-02-31", "title": "Final exam prep"})
+[step 1] observation from todo_manager: ERROR: `due` must be a calendar date written as YYYY-MM-DD (for example 2026-12-16), but got `2027-02-31`
+[step 2] final answer
+
+Agent> I couldn't add it: **31 February 2027 doesn't exist** (2027 is not a leap year, so February has only 28 days).
+
+Did you mean one of these?
+- **2027-02-28** (last day of February 2027)
+- **2027-03-02** or **2027-03-03**
+
+Or if you meant a leap-year date, **2028-02-29** would be the next one. Tell me which and I'll add the to-do.
+
+You> Mark to-do number 7 as done
+[step 1] model requested tool: todo_manager({"action": "done", "id": 7})
+[step 1] observation from todo_manager: ERROR: there is no to-do with id 7. Existing ids: 1, 2
+[step 2] model requested tool: todo_manager({"action": "list"})
+[step 2] observation from todo_manager: #1 [ ] Submit report | due 2026-12-18 | priority medium | #2 [ ] Improve Math (weakest course, GPA 2.0) | due 2026-12-23 | priority high
+[step 3] final answer
+
+Agent> Your current to-dos are:
+
+- **#1** — Submit report | due 2026-12-18 | medium
+- **#2** — Improve Math (weakest course, GPA 2.0) | due 2026-12-23 | high
+
+Which one should I mark as done?
+
+You> My Math score is 105 and it has 3 credits. What is my GPA?
+[step 1] model requested tool: gpa_calculator({"courses": [{"credits": 3, "score": 105, "name": "Math"}]})
+[step 1] observation from gpa_calculator: ERROR: invalid input: score must be between 0 and 100, got 105
+[step 2] final answer
+
+Agent> I can't calculate that: a score of **105 is outside the valid 0–100 range**, so the GPA tool rejected it.
+
+Could you double-check the score? If it's **10.5** out of 10, or a different scale, let me know the 0–100 equivalent (e.g. 95) and I'll compute your GPA right away.
+
+You> exit
+Goodbye!
