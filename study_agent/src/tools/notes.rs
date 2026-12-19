@@ -31,7 +31,7 @@ pub struct Hit {
 }
 
 /// Lower-case words. One-letter English words are ignored; any non-ASCII character (e.g. Chinese) counts.
-fn tokens(text: &str) -> Vec<String> {
+pub(crate) fn tokens(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for word in text.split(|c: char| !c.is_alphanumeric()) {
         let word = word.to_lowercase();

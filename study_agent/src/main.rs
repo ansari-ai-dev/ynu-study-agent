@@ -1,10 +1,7 @@
-//! YNU Study Agent - Phase 3: the ReAct loop with four tools.
+//! YNU Study Agent: a hand-written ReAct agent with five tools, long-term memory and guardrails.
 //!
 //! Run interactively:   cargo run
 //! One question only:   cargo run -- "What is 12.5% of 840?"
-
-// Some code (guardrails, memory, later tools) is not used yet. Removed in Phase 4.
-#![allow(dead_code)]
 
 mod agent;
 mod async_util;
@@ -13,6 +10,7 @@ mod error;
 mod guardrails;
 mod llm;
 mod memory;
+mod storage;
 mod tools;
 
 use std::io::{self, Write};
@@ -23,6 +21,7 @@ use crate::error::AgentError;
 use crate::llm::client::LlmClient;
 use crate::tools::calc::CalculatorTool;
 use crate::tools::gpa_tool::GpaTool;
+use crate::tools::memory_tool::MemoryTool;
 use crate::tools::notes::NoteSearchTool;
 use crate::tools::registry::ToolRegistry;
 use crate::tools::todo::TodoTool;
@@ -44,10 +43,18 @@ async fn run() -> Result<(), AgentError> {
     tools.register(Box::new(Typed(GpaTool)));
     tools.register(Box::new(Typed(TodoTool::new(cfg.todo_file.clone()))));
     tools.register(Box::new(Typed(NoteSearchTool::new(cfg.notes_dir.clone()))));
+    tools.register(Box::new(Typed(MemoryTool::new(cfg.memory_file.clone()))));
     println!("Tools: {}", tools.names().join(", "));
 
     let mut agent = Agent::new(LlmClient::new(&cfg)?, tools, cfg.max_iterations);
     agent.verbose = true;
+
+    // Long-term memory: facts saved in earlier sessions become part of the system prompt.
+    let facts = memory::store::load_at_startup(&cfg.memory_file);
+    if let Some(context) = memory::store::prompt_context(&facts) {
+        agent.add_system_context(&context);
+        println!("Long-term memory: {} fact(s) loaded.", facts.len());
+    }
 
     // One-shot mode: the question was given on the command line.
     if let Some(question) = std::env::args().nth(1) {
@@ -74,6 +81,7 @@ async fn run() -> Result<(), AgentError> {
         }
         match agent.run_turn(input).await {
             Ok(answer) => println!("\nAgent> {answer}"),
+            Err(AgentError::Rejected(reason)) => println!("\nAgent> I cannot process that message: {reason}"),
             Err(AgentError::IterationLimit(n)) => {
                 println!("\nAgent> I stopped after {n} steps without a final answer. Please rephrase or simplify.")
             }

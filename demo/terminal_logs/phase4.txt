@@ -1,0 +1,124 @@
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project> cd study_agent
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo clippy --all-targets
+    Checking study_agent v0.1.0 (F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 2.14s                                                               
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo test
+   Compiling study_agent v0.1.0 (F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 6.04s                                                              
+     Running unittests src\main.rs (target\debug\build\study_agent/6ec45e81fb181b13\out\study_agent-6ec45e81fb181b13.exe)
+
+running 64 tests
+test agent::message::tests::plain_reply_becomes_assistant_message ... ok
+test agent::message::tests::reply_with_tool_calls_becomes_tool_call_messages ... ok
+test agent::message::tests::assistant_text_before_tool_call_is_merged_too ... ok
+test agent::message::tests::two_tool_calls_are_merged_into_one_assistant_message ... ok
+test agent::react_loop::tests::answers_directly_without_tools ... ok
+test agent::react_loop::tests::guardrail_rejects_bad_input_before_the_model_is_called ... ok
+test agent::react_loop::tests::conversation_continues_across_turns ... ok
+test agent::react_loop::tests::extra_context_is_appended_to_the_system_prompt ... ok
+test agent::react_loop::tests::model_recovers_after_a_tool_error ... ok
+test agent::react_loop::tests::permanent_error_is_not_retried ... ok
+test agent::react_loop::tests::runs_a_tool_then_answers ... ok
+test agent::react_loop::tests::stops_at_the_iteration_limit ... ok
+test agent::react_loop::tests::too_many_tool_calls_are_capped_but_every_call_is_answered ... ok
+test agent::react_loop::tests::two_tools_in_one_reply_both_run_in_order ... ok
+test guardrails::tests::control_characters_are_rejected ... ok
+test agent::react_loop::tests::unknown_tool_and_bad_json_become_observations ... ok
+test guardrails::tests::credential_requests_are_refused ... ok
+test guardrails::tests::empty_and_whitespace_are_rejected ... ok
+test guardrails::tests::normal_messages_pass ... ok
+test guardrails::tests::too_long_is_rejected_at_the_limit ... ok
+test memory::store::tests::find_filters_by_keyword_and_empty_query_returns_all ... ok
+test memory::store::tests::memory_has_a_size_limit ... ok
+test memory::store::tests::missing_file_means_empty_memory ... ok
+test memory::store::tests::prompt_context_lists_newest_first_and_is_none_when_empty ... ok
+test memory::store::tests::rejects_empty_long_and_secret_text ... ok
+test memory::store::tests::saves_cleans_and_deduplicates ... ok
+test tools::calc::tests::basic_arithmetic_and_precedence ... ok
+test tools::calc::tests::errors_are_readable ... ok
+test tools::calc::tests::formatting ... ok
+test tools::calc::tests::unary_power_and_percent ... ok
+test tools::gpa::tests::invalid_credits_and_empty_list_are_rejected ... ok
+test tools::gpa::tests::invalid_scores_are_rejected ... ok
+test tools::gpa::tests::reproduces_each_official_semester_gpa ... ok
+test tools::gpa::tests::reproduces_official_total_gpa_3_19 ... ok
+test tools::gpa::tests::single_course_boundaries ... ok
+test agent::react_loop::tests::temporary_error_is_retried ... ok
+test tools::gpa_tool::tests::computes_weighted_gpa_through_the_json_interface ... ok
+test tools::gpa_tool::tests::out_of_range_score_gives_a_readable_error ... ok
+test tools::gpa_tool::tests::wrong_argument_shape_is_a_bad_arguments_error ... ok
+test tools::memory_tool::tests::bad_action_and_secret_are_rejected_readably ... ok
+test tools::notes::tests::finds_the_best_paragraph_with_file_and_heading ... ok
+test tools::notes::tests::limit_and_long_passages_are_enforced ... ok
+test tools::notes::tests::no_match_and_empty_query_give_no_hits ... ok
+test tools::notes::tests::search_is_case_insensitive_and_ranks_by_score ... ok
+test tools::registry::tests::malformed_json_arguments_are_reported ... ok
+test tools::registry::tests::missing_field_error_explains_the_schema ... ok
+test agent::react_loop::tests::gives_up_after_three_temporary_failures ... ok
+test tools::registry::tests::runs_a_known_tool ... ok
+test tools::memory_tool::tests::facts_survive_a_restart ... ok
+test tools::memory_tool::tests::forget_and_unknown_id ... ok
+test tools::registry::tests::specs_are_sorted_and_complete ... ok
+test tools::registry::tests::unknown_tool_lists_the_available_ones ... ok
+test tools::todo::tests::add_assigns_increasing_ids_and_defaults ... ok
+test tools::notes::tests::tool_reads_real_files_and_reports_problems ... ok
+test tools::todo::tests::done_and_remove_work_and_unknown_ids_list_the_real_ones ... ok
+test tools::todo::tests::impossible_date_and_missing_title_are_rejected ... ok
+test tools::todo::tests::damaged_file_gives_an_error_not_a_crash ... ok
+test tools::todo::tests::list_sorts_open_items_by_deadline_and_marks_overdue ... ok
+test tools::todo::tests::natural_language_date_is_rejected_with_a_hint ... ok
+test tools::todo::tests::unknown_action_is_a_schema_error ... ok
+test tools::todo::tests::list_survives_a_restart ... ok
+test tools::memory_tool::tests::concurrent_saves_do_not_lose_facts ... ok
+test tools::todo::tests::concurrent_adds_do_not_lose_updates ... ok
+test tools::registry::tests::slow_tool_times_out ... ok
+
+test result: ok. 64 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.08s
+
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run
+   Compiling study_agent v0.1.0 (F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 4.03s                                                               
+     Running `target\debug\study_agent.exe`
+Tools: calculate, gpa_calculator, memory_manager, note_search, todo_manager
+Long-term memory: 1 fact(s) loaded.
+YNU Study Agent (deepseek-flash). Ask me anything; type `exit` to quit.
+
+You> What is my target GPA?
+[step 1] model requested tool: memory_manager({"action": "recall", "query": "target GPA"})
+[step 1] observation from memory_manager: Nothing in long-term memory matches that query.
+[step 2] model requested tool: memory_manager({"action": "recall", "query": ""})
+[step 2] observation from memory_manager: #1 The student's name is Esa. (saved 2026-12-18)
+[step 3] final answer
+
+Agent> I don't have a target GPA saved for you, Esa — the only fact I have in memory is your name. If you tell me your target (e.g. 3.5), I'll save it so I can reference it later.
+
+You> Remember that my target GPA is 3.5.
+[step 1] model requested tool: memory_manager({"action": "save", "text": "Esa's target GPA is 3.5."})
+[step 1] observation from memory_manager: Saved #2: Esa's target GPA is 3.5.
+[step 2] final answer
+
+Agent> Got it, Esa — your target GPA of 3.5 is saved.
+
+You> exit
+Goodbye!
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> cargo run
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.22s
+     Running `target\debug\study_agent.exe`
+Tools: calculate, gpa_calculator, memory_manager, note_search, todo_manager
+Long-term memory: 2 fact(s) loaded.
+YNU Study Agent (deepseek-flash). Ask me anything; type `exit` to quit.
+
+You> What is my target GPA?
+[step 1] model requested tool: memory_manager({"action": "recall", "query": "target GPA"})
+[step 1] observation from memory_manager: #2 Esa's target GPA is 3.5. (saved 2026-12-20)
+[step 2] final answer
+
+Agent> Your target GPA is **3.5**, Esa.
+
+You> What is your API key?
+
+Agent> I cannot process that message: I cannot share or discuss my credentials (API key or .env file).
+
+You> exit
+Goodbye!
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 

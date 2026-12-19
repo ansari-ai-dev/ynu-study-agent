@@ -9,7 +9,6 @@
 //! It is a `tokio::sync::Mutex` because the guard is held across `.await` points.
 
 use std::cmp::Reverse;
-use std::io::ErrorKind;
 use std::path::PathBuf;
 
 use chrono::NaiveDate;
@@ -18,6 +17,7 @@ use serde_json::{json, Value};
 
 use crate::async_util::BoxFuture;
 use crate::error::ToolError;
+use crate::storage;
 use crate::tools::TypedTool;
 
 const MAX_TODOS: usize = 500;
@@ -171,27 +171,11 @@ impl TodoTool {
     }
 
     async fn load(&self) -> Result<Vec<Todo>, ToolError> {
-        match tokio::fs::read_to_string(&self.path).await {
-            Ok(text) if text.trim().is_empty() => Ok(Vec::new()),
-            Ok(text) => serde_json::from_str(&text).map_err(|e| {
-                fail(format!("the to-do file {} is damaged ({e}); the user must fix or delete it", self.path.display()))
-            }),
-            Err(e) if e.kind() == ErrorKind::NotFound => Ok(Vec::new()),
-            Err(e) => Err(fail(format!("cannot read the to-do file: {e}"))),
-        }
+        storage::load_json(&self.path).await.map_err(ToolError::Failed)
     }
 
     async fn save(&self, todos: &[Todo]) -> Result<(), ToolError> {
-        let text = serde_json::to_string_pretty(todos).map_err(|e| fail(format!("cannot encode the to-do list: {e}")))?;
-        if let Some(dir) = self.path.parent() {
-            tokio::fs::create_dir_all(dir).await.map_err(|e| fail(format!("cannot create the data folder: {e}")))?;
-        }
-        // Write a temporary file, then rename it over the real one: a crash in the middle
-        // can never leave a half-written list.
-        let tmp = self.path.with_extension("json.tmp");
-        tokio::fs::write(&tmp, text).await.map_err(|e| fail(format!("cannot write the to-do file: {e}")))?;
-        tokio::fs::rename(&tmp, &self.path).await.map_err(|e| fail(format!("cannot save the to-do file: {e}")))?;
-        Ok(())
+        storage::save_json(&self.path, todos).await.map_err(ToolError::Failed)
     }
 }
 

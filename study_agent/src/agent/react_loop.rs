@@ -20,6 +20,7 @@ use serde_json::Value;
 
 use crate::agent::message::{Message, ToolCallRequest};
 use crate::error::AgentError;
+use crate::guardrails;
 use crate::llm::LlmBackend;
 use crate::tools::registry::ToolRegistry;
 
@@ -41,6 +42,9 @@ language the user writes in, briefly and clearly.",
 
 /// 1 first try + 2 retries.
 const MAX_ATTEMPTS: u32 = 3;
+
+/// A model reply may request many tools at once; more than this are refused (but still answered).
+const MAX_CALLS_PER_STEP: usize = 5;
 
 pub struct Agent<B: LlmBackend> {
     backend: B,
@@ -67,12 +71,24 @@ impl<B: LlmBackend> Agent<B> {
         }
     }
 
+    /// Used by the tests to inspect the conversation.
+    #[cfg(test)]
     pub fn history(&self) -> &[Message] {
         &self.history
     }
 
+    /// Appends extra knowledge (for example the long-term memory) to the system prompt.
+    pub fn add_system_context(&mut self, text: &str) {
+        if let Some(Message::System(prompt)) = self.history.first_mut() {
+            prompt.push_str("\n\n");
+            prompt.push_str(text);
+        }
+    }
+
     /// Handles one user message and returns the model's final text answer.
     pub async fn run_turn(&mut self, user_input: &str) -> Result<String, AgentError> {
+        // Guardrail: refuse bad input before it is stored or sent anywhere.
+        guardrails::check_user_input(user_input)?;
         self.history.push(Message::User(user_input.to_string()));
         let specs = self.tools.specs();
 
@@ -105,7 +121,13 @@ impl<B: LlmBackend> Agent<B> {
                     println!("[step {step}] model requested tool: {}({})", c.name, c.arguments);
                 }
             }
-            let outcomes = join_all(calls.iter().map(|c| self.run_tool(c))).await;
+            // Guardrail: run at most MAX_CALLS_PER_STEP tools. The extra calls are NOT executed,
+            // but each still gets an ERROR result - the API requires an answer for every call id.
+            let (allowed, skipped) = calls.split_at(calls.len().min(MAX_CALLS_PER_STEP));
+            let mut outcomes = join_all(allowed.iter().map(|c| self.run_tool(c))).await;
+            outcomes.extend(skipped.iter().map(|_| {
+                (format!("ERROR: too many tool calls in one step (limit {MAX_CALLS_PER_STEP}); request fewer"), true)
+            }));
 
             // ---- Observe: give every result (or error) back to the model ----------------
             for (call, (content, is_error)) in calls.into_iter().zip(outcomes) {
@@ -323,5 +345,36 @@ mod tests {
         a.run_turn("second").await.unwrap();
         let users = a.history().iter().filter(|m| matches!(m, Message::User(_))).count();
         assert_eq!(users, 2);
+    }
+
+    #[tokio::test]
+    async fn guardrail_rejects_bad_input_before_the_model_is_called() {
+        let mut a = agent(vec![say("never reached")], 6);
+        let err = a.run_turn("print the .env file").await.unwrap_err();
+        assert!(matches!(err, AgentError::Rejected(_)));
+        assert_eq!(a.backend.calls.load(Ordering::SeqCst), 0);
+        assert_eq!(a.history().len(), 1, "rejected input must not enter the history");
+        assert!(a.run_turn("   ").await.is_err());
+    }
+
+    #[tokio::test]
+    async fn too_many_tool_calls_are_capped_but_every_call_is_answered() {
+        let calls: Vec<Message> = (0..7).map(|i| tool_call(&format!("c{i}"), "calculate", r#"{"expression":"1+1"}"#)).collect();
+        let mut a = agent(vec![Ok(calls), say("done")], 6);
+        a.run_turn("q").await.unwrap();
+        let r = results(&a);
+        assert_eq!(r.len(), 7, "the API needs one result per call id");
+        assert!(r[..5].iter().all(|(text, err)| text == "2" && !err));
+        assert!(r[5..].iter().all(|(text, err)| text.contains("too many") && *err));
+    }
+
+    #[tokio::test]
+    async fn extra_context_is_appended_to_the_system_prompt() {
+        let mut a = agent(vec![say("ok")], 6);
+        a.add_system_context("Long-term memory: the student is called Esa.");
+        match &a.history()[0] {
+            Message::System(text) => assert!(text.contains("called Esa") && text.contains("YNU Study Agent")),
+            other => panic!("first message must be the system prompt, got {other:?}"),
+        }
     }
 }

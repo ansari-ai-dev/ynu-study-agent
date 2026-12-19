@@ -97,24 +97,11 @@ impl<'a> ChatRequest<'a> {
 #[derive(Debug, Deserialize)]
 pub struct ChatResponse {
     pub choices: Vec<Choice>,
-    #[serde(default)]
-    pub usage: Usage,
 }
 
 #[derive(Debug, Deserialize)]
 pub struct Choice {
     pub message: ChatMessage,
-    pub finish_reason: Option<String>,
-}
-
-#[derive(Debug, Default, Deserialize)]
-pub struct Usage {
-    #[serde(default)]
-    pub prompt_tokens: u64,
-    #[serde(default)]
-    pub completion_tokens: u64,
-    #[serde(default)]
-    pub total_tokens: u64,
 }
 
 /// Helper that builds one tool declaration in the format the API expects.

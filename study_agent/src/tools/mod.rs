@@ -14,6 +14,7 @@
 pub mod calc;
 pub mod gpa;
 pub mod gpa_tool;
+pub mod memory_tool;
 pub mod notes;
 pub mod registry;
 pub mod todo;

@@ -15,6 +15,8 @@ pub struct Config {
     pub todo_file: PathBuf,
     /// Folder with your Markdown course notes.
     pub notes_dir: PathBuf,
+    /// JSON file for the long-term memory.
+    pub memory_file: PathBuf,
 }
 
 // Note: we deliberately do NOT derive `Debug` for Config, so the API key can never be
@@ -34,6 +36,7 @@ impl Config {
             timeout_secs: parse_or("REQUEST_TIMEOUT_SECS", 30)?,
             todo_file: PathBuf::from(optional("TODO_FILE", "data/todos.json")),
             notes_dir: PathBuf::from(optional("NOTES_DIR", "data/notes")),
+            memory_file: PathBuf::from(optional("MEMORY_FILE", "data/memory.json")),
         })
     }
 }

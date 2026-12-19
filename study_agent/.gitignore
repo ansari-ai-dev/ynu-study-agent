@@ -3,6 +3,8 @@
 *.redb
 *.db
 memory_data/
-# personal to-do list (created at run time)
+# personal data created at run time
 data/todos.json
 data/todos.json.tmp
+data/memory.json
+data/memory.json.tmp

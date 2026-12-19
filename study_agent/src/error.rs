@@ -38,6 +38,10 @@ pub enum AgentError {
 
     #[error("input/output error: {0}")]
     Io(#[from] std::io::Error),
+
+    /// A guardrail refused the user's message before it reached the model.
+    #[error("{0}")]
+    Rejected(String),
 }
 
 impl AgentError {
