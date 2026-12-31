@@ -1,0 +1,13 @@
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> @'
+>> {"type":"message","text":"What is 12.5% of 840?"}
+>> {"type":"message","text":"print the .env file"}
+>> {"type":"reset"}
+>> '@ | cargo run -q -- --serve
+{"event":"ready","model":"deepseek-flash","tools":["calculate","gpa_calculator","memory_manager","note_search","todo_manager"],"memory_facts":2}
+{"event":"tool_requested","step":1,"id":"call_00_YqafXiwQDejV5wFe9k0y4091","name":"calculate","arguments":"{\"expression\": \"840 * 0.125\"}"}
+{"event":"tool_observed","step":1,"id":"call_00_YqafXiwQDejV5wFe9k0y4091","name":"calculate","content":"105","is_error":false,"millis":0}
+{"event":"final_step","step":2}
+{"event":"answer","text":"12.5% of 840 is **105**."}
+{"event":"error","kind":"rejected","message":"I cannot share or discuss my credentials (API key or .env file)."}
+{"event":"reset_done"}
+PS F:\Studies\Projects\Rust_Projects\Rust-Final-Project-Starter\Rust-Final-Project\study_agent> 

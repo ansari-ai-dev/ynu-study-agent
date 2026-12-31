@@ -45,6 +45,17 @@ pub enum AgentError {
 }
 
 impl AgentError {
+    /// A short machine-readable label, used by the web UI protocol.
+    pub fn kind(&self) -> &'static str {
+        match self {
+            AgentError::Rejected(_) => "rejected",
+            AgentError::IterationLimit(_) => "iteration_limit",
+            AgentError::Api { .. } => "api",
+            AgentError::Network(_) => "network",
+            _ => "other",
+        }
+    }
+
     /// Is it worth trying the same request again? Timeouts, connection problems,
     /// rate limits (429) and server errors (5xx) are temporary. A wrong key (401) or a
     /// bad request (400) will fail the same way every time, so we do NOT retry those.

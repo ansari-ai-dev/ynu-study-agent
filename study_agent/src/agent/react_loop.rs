@@ -13,13 +13,15 @@
 //!
 //! The model decides which tool to call and when to stop; this code only does the bookkeeping.
 
-use std::time::Duration;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use futures::future::join_all;
 use serde_json::Value;
 
 use crate::agent::message::{Message, ToolCallRequest};
 use crate::error::AgentError;
+use crate::events::{Event, EventSink, NullSink};
 use crate::guardrails;
 use crate::llm::LlmBackend;
 use crate::tools::registry::ToolRegistry;
@@ -51,8 +53,8 @@ pub struct Agent<B: LlmBackend> {
     tools: ToolRegistry,
     history: Vec<Message>,
     max_iterations: usize,
-    /// Print each step (what the model asked, what the tool answered).
-    pub verbose: bool,
+    /// Receives an `Event` for every step (console printer, JSON for the web UI, or nothing).
+    sink: Arc<dyn EventSink>,
     pub tool_timeout: Duration,
     /// Base pause before a retry; multiplied by the attempt number.
     pub retry_delay: Duration,
@@ -65,7 +67,7 @@ impl<B: LlmBackend> Agent<B> {
             tools,
             history: vec![Message::System(system_prompt(chrono::Local::now().date_naive()))],
             max_iterations,
-            verbose: false,
+            sink: Arc::new(NullSink),
             tool_timeout: Duration::from_secs(10),
             retry_delay: Duration::from_millis(500),
         }
@@ -75,6 +77,20 @@ impl<B: LlmBackend> Agent<B> {
     #[cfg(test)]
     pub fn history(&self) -> &[Message] {
         &self.history
+    }
+
+    /// Chooses where step events go. The loop itself never prints anything.
+    pub fn set_sink(&mut self, sink: Arc<dyn EventSink>) {
+        self.sink = sink;
+    }
+
+    pub fn tool_names(&self) -> Vec<String> {
+        self.tools.names().into_iter().map(String::from).collect()
+    }
+
+    /// Starts a fresh conversation: keeps only the system prompt (with its memory context).
+    pub fn reset(&mut self) {
+        self.history.truncate(1);
     }
 
     /// Appends extra knowledge (for example the long-term memory) to the system prompt.
@@ -109,31 +125,37 @@ impl<B: LlmBackend> Agent<B> {
 
             // ---- No tool requested: the model is done ---------------------------------
             if calls.is_empty() {
-                if self.verbose {
-                    println!("[step {step}] final answer");
-                }
+                self.sink.emit(Event::FinalStep { step });
                 return Ok(text);
             }
 
             // ---- Act: run all requested tools at the same time -------------------------
-            if self.verbose {
-                for c in &calls {
-                    println!("[step {step}] model requested tool: {}({})", c.name, c.arguments);
-                }
+            for c in &calls {
+                self.sink.emit(Event::ToolRequested {
+                    step,
+                    id: c.id.clone(),
+                    name: c.name.clone(),
+                    arguments: c.arguments.clone(),
+                });
             }
             // Guardrail: run at most MAX_CALLS_PER_STEP tools. The extra calls are NOT executed,
             // but each still gets an ERROR result - the API requires an answer for every call id.
             let (allowed, skipped) = calls.split_at(calls.len().min(MAX_CALLS_PER_STEP));
             let mut outcomes = join_all(allowed.iter().map(|c| self.run_tool(c))).await;
             outcomes.extend(skipped.iter().map(|_| {
-                (format!("ERROR: too many tool calls in one step (limit {MAX_CALLS_PER_STEP}); request fewer"), true)
+                (format!("ERROR: too many tool calls in one step (limit {MAX_CALLS_PER_STEP}); request fewer"), true, 0)
             }));
 
             // ---- Observe: give every result (or error) back to the model ----------------
-            for (call, (content, is_error)) in calls.into_iter().zip(outcomes) {
-                if self.verbose {
-                    println!("[step {step}] observation from {}: {}", call.name, content.replace('\n', " | "));
-                }
+            for (call, (content, is_error, millis)) in calls.into_iter().zip(outcomes) {
+                self.sink.emit(Event::ToolObserved {
+                    step,
+                    id: call.id.clone(),
+                    name: call.name.clone(),
+                    content: content.clone(),
+                    is_error,
+                    millis,
+                });
                 self.history.push(Message::ToolResult {
                     tool_call_id: call.id,
                     name: call.name,
@@ -152,9 +174,11 @@ impl<B: LlmBackend> Agent<B> {
             match self.backend.complete(&self.history, specs).await {
                 Ok(messages) => return Ok(messages),
                 Err(e) if e.is_retryable() && attempt < MAX_ATTEMPTS => {
-                    if self.verbose {
-                        println!("[retry {attempt}/{}] temporary error: {e}", MAX_ATTEMPTS - 1);
-                    }
+                    self.sink.emit(Event::Retry {
+                        attempt,
+                        max_retries: MAX_ATTEMPTS - 1,
+                        reason: e.to_string(),
+                    });
                     tokio::time::sleep(self.retry_delay * attempt).await;
                     attempt += 1;
                 }
@@ -165,10 +189,14 @@ impl<B: LlmBackend> Agent<B> {
 
     /// Runs one tool. NEVER fails: a failure becomes text starting with "ERROR" that the
     /// model reads as its observation and can react to.
-    async fn run_tool(&self, call: &ToolCallRequest) -> (String, bool) {
-        match self.tools.execute(&call.name, &call.arguments, self.tool_timeout).await {
-            Ok(text) => (text, false),
-            Err(e) => (format!("ERROR: {e}"), true),
+    /// Also returns how long the call took, in milliseconds.
+    async fn run_tool(&self, call: &ToolCallRequest) -> (String, bool, u64) {
+        let started = Instant::now();
+        let outcome = self.tools.execute(&call.name, &call.arguments, self.tool_timeout).await;
+        let millis = started.elapsed().as_millis() as u64;
+        match outcome {
+            Ok(text) => (text, false, millis),
+            Err(e) => (format!("ERROR: {e}"), true, millis),
         }
     }
 }
@@ -176,43 +204,12 @@ impl<B: LlmBackend> Agent<B> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::collections::VecDeque;
-    use std::sync::atomic::{AtomicUsize, Ordering};
-    use std::sync::Mutex;
+    use std::sync::atomic::Ordering;
 
-    use crate::async_util::BoxFuture;
+    use crate::agent::testing::{say, tool_call, CollectSink, ScriptedBackend};
     use crate::tools::calc::CalculatorTool;
     use crate::tools::gpa_tool::GpaTool;
     use crate::tools::Typed;
-
-    /// A fake model that plays back a prepared script, one reply per call.
-    struct ScriptedBackend {
-        script: Mutex<VecDeque<Result<Vec<Message>, AgentError>>>,
-        calls: AtomicUsize,
-    }
-
-    impl ScriptedBackend {
-        fn new(script: Vec<Result<Vec<Message>, AgentError>>) -> Self {
-            ScriptedBackend { script: Mutex::new(script.into()), calls: AtomicUsize::new(0) }
-        }
-    }
-
-    impl LlmBackend for ScriptedBackend {
-        fn complete<'a>(&'a self, _h: &'a [Message], _t: &'a [Value]) -> BoxFuture<'a, Result<Vec<Message>, AgentError>> {
-            Box::pin(async move {
-                self.calls.fetch_add(1, Ordering::SeqCst);
-                let next = self.script.lock().unwrap().pop_front();
-                next.unwrap_or(Err(AgentError::EmptyReply))
-            })
-        }
-    }
-
-    fn tool_call(id: &str, name: &str, args: &str) -> Message {
-        Message::ToolCall(ToolCallRequest { id: id.into(), name: name.into(), arguments: args.into() })
-    }
-    fn say(text: &str) -> Result<Vec<Message>, AgentError> {
-        Ok(vec![Message::Assistant(text.to_string())])
-    }
 
     fn agent(script: Vec<Result<Vec<Message>, AgentError>>, max: usize) -> Agent<ScriptedBackend> {
         let mut tools = ToolRegistry::default();
@@ -375,6 +372,46 @@ mod tests {
         match &a.history()[0] {
             Message::System(text) => assert!(text.contains("called Esa") && text.contains("YNU Study Agent")),
             other => panic!("first message must be the system prompt, got {other:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn events_are_reported_in_order() {
+        let mut a = agent(
+            vec![Ok(vec![tool_call("c1", "calculate", r#"{"expression":"1+1"}"#)]), say("2")],
+            6,
+        );
+        let sink = Arc::new(CollectSink::default());
+        a.set_sink(sink.clone());
+        a.run_turn("q").await.unwrap();
+        let events = sink.0.lock().unwrap().clone();
+        assert_eq!(events.len(), 3, "{events:?}");
+        assert!(matches!(&events[0], Event::ToolRequested { step: 1, name, .. } if name == "calculate"));
+        assert!(matches!(&events[1], Event::ToolObserved { step: 1, content, is_error: false, .. } if content == "2"));
+        assert!(matches!(&events[2], Event::FinalStep { step: 2 }));
+    }
+
+    #[tokio::test]
+    async fn retries_are_reported_as_events() {
+        let mut a = agent(vec![Err(AgentError::Api { status: 503, body: "busy".into() }), say("ok")], 6);
+        let sink = Arc::new(CollectSink::default());
+        a.set_sink(sink.clone());
+        a.run_turn("q").await.unwrap();
+        let events = sink.0.lock().unwrap().clone();
+        assert!(matches!(&events[0], Event::Retry { attempt: 1, max_retries: 2, .. }), "{events:?}");
+    }
+
+    #[tokio::test]
+    async fn reset_keeps_only_the_system_prompt() {
+        let mut a = agent(vec![say("one")], 6);
+        a.add_system_context("memory block");
+        a.run_turn("hello").await.unwrap();
+        assert_eq!(a.history().len(), 3);
+        a.reset();
+        assert_eq!(a.history().len(), 1);
+        match &a.history()[0] {
+            Message::System(text) => assert!(text.contains("memory block"), "memory context must survive a reset"),
+            other => panic!("expected the system prompt, got {other:?}"),
         }
     }
 }
