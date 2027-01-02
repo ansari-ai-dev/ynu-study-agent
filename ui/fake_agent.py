@@ -6,6 +6,11 @@ import json
 import sys
 import time
 
+# The protocol is always UTF-8. On Windows the default console code page is different, which
+# garbles Chinese text, so the streams are set to UTF-8 explicitly.
+sys.stdin.reconfigure(encoding="utf-8")
+sys.stdout.reconfigure(encoding="utf-8")
+
 
 def out(obj):
     print(json.dumps(obj), flush=True)

@@ -1,7 +1,11 @@
 """Starts the real Gradio page with the fake agent and talks to it like a browser would."""
 import unittest
+import warnings
 
 import app
+
+# gradio_client leaves an event loop open on Windows; that is noise from the library, not our code.
+warnings.filterwarnings("ignore", category=ResourceWarning)
 
 
 class AppSmokeTests(unittest.TestCase):
