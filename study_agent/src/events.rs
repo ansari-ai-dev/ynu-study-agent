@@ -4,6 +4,7 @@
 //!   * `ConsoleSink` - prints readable lines (the command-line mode)
 //!   * `JsonSink`    - writes one JSON line per event (the `--serve` mode used by the web UI)
 //!   * `NullSink`    - ignores everything (tests, quiet runs)
+//!
 //! One loop, several front ends - that is the point of this design.
 
 use std::io::Write;
