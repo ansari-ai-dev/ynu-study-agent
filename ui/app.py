@@ -14,8 +14,17 @@ The page only listens on 127.0.0.1, so nobody else on the network can use your A
 
 import argparse
 import atexit
+import os
 import sys
 from pathlib import Path
+
+# Gradio checks its own local server through HTTP. If the computer has a proxy or VPN
+# configured, that check can be sent to the proxy and fail with "502". Local addresses must
+# never go through a proxy, so we exclude them BEFORE Gradio is imported.
+for _name in ("NO_PROXY", "no_proxy"):
+    _current = os.environ.get(_name, "")
+    if "127.0.0.1" not in _current:
+        os.environ[_name] = (_current + "," if _current else "") + "127.0.0.1,localhost"
 
 import gradio as gr
 
