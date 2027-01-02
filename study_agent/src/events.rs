@@ -3,7 +3,8 @@
 //! The loop never prints. It sends an `Event` to an `EventSink` and does not care who listens:
 //!   * `ConsoleSink` - prints readable lines (the command-line mode)
 //!   * `JsonSink`    - writes one JSON line per event (the `--serve` mode used by the web UI)
-//!   * `NullSink`    - ignores everything (tests, quiet runs)
+//!   * `NullSink`    - ignores everything (quiet runs)
+//!   * `RecordingSink` - keeps the events in memory (the `--eval` mode and the tests)
 //!
 //! One loop, several front ends - that is the point of this design.
 
@@ -33,6 +34,26 @@ pub struct NullSink;
 
 impl EventSink for NullSink {
     fn emit(&self, _event: Event) {}
+}
+
+/// Remembers every event, so a caller (the `--eval` mode, or a test) can inspect them afterwards.
+#[derive(Default)]
+pub struct RecordingSink {
+    events: Mutex<Vec<Event>>,
+}
+
+impl RecordingSink {
+    pub fn events(&self) -> Vec<Event> {
+        self.events.lock().map(|e| e.clone()).unwrap_or_default()
+    }
+}
+
+impl EventSink for RecordingSink {
+    fn emit(&self, event: Event) {
+        if let Ok(mut events) = self.events.lock() {
+            events.push(event);
+        }
+    }
 }
 
 /// Prints the step lines you see in the terminal.

@@ -10,12 +10,14 @@ Student: ANSARI MOHAMMAD ESA (20243120082), Yunnan University - Rust Programming
 |---|---|
 | `calculate` | Exact arithmetic with its own expression parser |
 | `gpa_calculator` | GPA with the official Yunnan University rule |
+| `gpa_planner` | What average GPA / score is needed next semester to reach a target cumulative GPA (the YNU rule in reverse) |
 | `todo_manager` | To-do list saved in a file (add, list, done, remove) |
 | `note_search` | Keyword search in your Markdown course notes |
 | `memory_manager` | Long-term memory that survives restarts |
 
 Bonus features: interactive multi-turn mode, long-term memory, input guardrails, tool-call cap,
-retry with back-off, 3-tool chained tasks.
+retry with back-off, 3-tool chained tasks, a Gradio web page (display only; all logic is Rust), and a
+scripted `--eval` mode.
 
 ## Run it
 1. Install Rust from https://rustup.rs (developed with Rust 1.100).
@@ -24,8 +26,10 @@ retry with back-off, 3-tool chained tasks.
    and put your key after `DEEPSEEK_API_KEY=`.
 4. Start the interactive agent:  `cargo run`
    One question only:           `cargo run -- "What is 12.5% of 840?"`
-5. Run the tests (no internet or key needed):  `cargo test`
+   Web page (Gradio):           `pip install -r ui/requirements.txt`, then `python ui/app.py` from the project root
+5. Run the tests (no internet or key needed):  `cargo test`   (and `python -m unittest` inside `ui/`)
 6. Check code quality:                          `cargo clippy --all-targets`
+7. Scripted evaluation on the real model (writes a report): `cargo run -- --eval ../docs/EVAL_REPORT.md`
 
 Type `exit` to quit. Always start the program from inside the `study_agent` folder: the data
 files (`data/notes`, `data/todos.json`, `data/memory.json`) are found relative to it.
@@ -41,7 +45,10 @@ files (`data/notes`, `data/todos.json`, `data/memory.json`) are found relative t
 |---|---|
 | `study_agent/src/agent` | message types and the ReAct loop |
 | `study_agent/src/llm` | DeepSeek client and API types |
-| `study_agent/src/tools` | `Tool` trait, registry and the five tools |
+| `study_agent/src/tools` | `Tool` trait, registry and the six tools |
+| `study_agent/src/events.rs`, `serve.rs` | event system and the JSON-lines server used by the web page |
+| `study_agent/src/eval.rs` | scripted evaluation on the real model |
+| `ui/` | Gradio page (Python, display only) |
 | `study_agent/src/memory` | long-term memory rules |
 | `study_agent/src/guardrails.rs` | input checks |
 | `docs/` | development documentation, notes, demo script |

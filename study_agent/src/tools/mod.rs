@@ -16,6 +16,7 @@ pub mod gpa;
 pub mod gpa_tool;
 pub mod memory_tool;
 pub mod notes;
+pub mod planner;
 pub mod registry;
 pub mod todo;
 

@@ -5,6 +5,7 @@ use crate::error::AgentError;
 use std::env;
 use std::path::PathBuf;
 
+#[derive(Clone)]
 pub struct Config {
     pub api_key: String,
     pub base_url: String,

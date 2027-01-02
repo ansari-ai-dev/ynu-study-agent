@@ -32,7 +32,7 @@ fn system_prompt(today: chrono::NaiveDate) -> String {
     format!(
         "You are YNU Study Agent, a concise assistant for university students. Today is {} ({}). \
 You have tools. Rules: (1) use `calculate` for ANY arithmetic and `gpa_calculator` for ANY GPA question - \
-never compute numbers yourself; (2) use `todo_manager` for tasks and deadlines, with dates written as \
+never compute numbers yourself; (2) use `gpa_planner` when the student asks what GPA or scores they need to reach a target (ask for any missing number), and `todo_manager` for tasks and deadlines, with dates written as \
 YYYY-MM-DD and worked out from today's date; (3) use `note_search` when the question is about the \
 student's own course notes; (4) if a tool result starts with ERROR, read the message, fix your \
 arguments and call the tool again; (5) if no tool is needed, answer directly; (6) answer in the same \
@@ -206,7 +206,8 @@ mod tests {
     use super::*;
     use std::sync::atomic::Ordering;
 
-    use crate::agent::testing::{say, tool_call, CollectSink, ScriptedBackend};
+    use crate::agent::testing::{say, tool_call, ScriptedBackend};
+    use crate::events::RecordingSink;
     use crate::tools::calc::CalculatorTool;
     use crate::tools::gpa_tool::GpaTool;
     use crate::tools::Typed;
@@ -381,10 +382,10 @@ mod tests {
             vec![Ok(vec![tool_call("c1", "calculate", r#"{"expression":"1+1"}"#)]), say("2")],
             6,
         );
-        let sink = Arc::new(CollectSink::default());
+        let sink = Arc::new(RecordingSink::default());
         a.set_sink(sink.clone());
         a.run_turn("q").await.unwrap();
-        let events = sink.0.lock().unwrap().clone();
+        let events = sink.events();
         assert_eq!(events.len(), 3, "{events:?}");
         assert!(matches!(&events[0], Event::ToolRequested { step: 1, name, .. } if name == "calculate"));
         assert!(matches!(&events[1], Event::ToolObserved { step: 1, content, is_error: false, .. } if content == "2"));
@@ -394,10 +395,10 @@ mod tests {
     #[tokio::test]
     async fn retries_are_reported_as_events() {
         let mut a = agent(vec![Err(AgentError::Api { status: 503, body: "busy".into() }), say("ok")], 6);
-        let sink = Arc::new(CollectSink::default());
+        let sink = Arc::new(RecordingSink::default());
         a.set_sink(sink.clone());
         a.run_turn("q").await.unwrap();
-        let events = sink.0.lock().unwrap().clone();
+        let events = sink.events();
         assert!(matches!(&events[0], Event::Retry { attempt: 1, max_retries: 2, .. }), "{events:?}");
     }
 

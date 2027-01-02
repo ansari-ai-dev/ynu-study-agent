@@ -3,11 +3,13 @@
 //! cargo run                        interactive chat in the terminal
 //! cargo run -- "your question"     one question, then exit
 //! cargo run -- --serve             JSON-lines server on stdin/stdout (used by the Gradio page)
+//! cargo run -- --eval [report.md] scripted test prompts on the real model, writes a report
 
 mod agent;
 mod async_util;
 mod config;
 mod error;
+mod eval;
 mod events;
 mod guardrails;
 mod llm;
@@ -27,6 +29,7 @@ use crate::llm::client::LlmClient;
 use crate::serve::Reply;
 use crate::tools::calc::CalculatorTool;
 use crate::tools::gpa_tool::GpaTool;
+use crate::tools::planner::GpaPlannerTool;
 use crate::tools::memory_tool::MemoryTool;
 use crate::tools::notes::NoteSearchTool;
 use crate::tools::registry::ToolRegistry;
@@ -36,6 +39,7 @@ use crate::tools::Typed;
 #[derive(Debug, PartialEq)]
 enum Mode {
     Serve,
+    Eval(Option<String>),
     OneShot(String),
     Interactive,
 }
@@ -44,6 +48,7 @@ fn parse_mode(args: &[String]) -> Mode {
     match args.first() {
         None => Mode::Interactive,
         Some(first) if first == "--serve" => Mode::Serve,
+        Some(first) if first == "--eval" => Mode::Eval(args.get(1).cloned()),
         Some(first) => Mode::OneShot(first.clone()),
     }
 }
@@ -62,6 +67,7 @@ fn build_agent(cfg: &Config) -> Result<(Agent<LlmClient>, usize), AgentError> {
     let mut tools = ToolRegistry::default();
     tools.register(Box::new(Typed(CalculatorTool)));
     tools.register(Box::new(Typed(GpaTool)));
+    tools.register(Box::new(Typed(GpaPlannerTool)));
     tools.register(Box::new(Typed(TodoTool::new(cfg.todo_file.clone()))));
     tools.register(Box::new(Typed(NoteSearchTool::new(cfg.notes_dir.clone()))));
     tools.register(Box::new(Typed(MemoryTool::new(cfg.memory_file.clone()))));
@@ -78,6 +84,17 @@ async fn run() -> Result<(), AgentError> {
     let cfg = Config::from_env()?;
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mode = parse_mode(&args);
+
+    // Evaluation mode builds its own fresh agents, one per test case.
+    if let Mode::Eval(path) = &mode {
+        let report = path.clone().unwrap_or_else(|| "eval_report.md".to_string());
+        let all_passed = eval::run_eval(&cfg, std::path::Path::new(&report)).await?;
+        if !all_passed {
+            std::process::exit(2);
+        }
+        return Ok(());
+    }
+
     let (mut agent, fact_count) = build_agent(&cfg)?;
 
     // Server mode: stdout must contain ONLY protocol lines, so nothing else is printed here.
@@ -143,6 +160,8 @@ mod tests {
     fn command_line_modes() {
         assert_eq!(parse_mode(&args(&[])), Mode::Interactive);
         assert_eq!(parse_mode(&args(&["--serve"])), Mode::Serve);
+        assert_eq!(parse_mode(&args(&["--eval"])), Mode::Eval(None));
+        assert_eq!(parse_mode(&args(&["--eval", "out.md"])), Mode::Eval(Some("out.md".to_string())));
         assert_eq!(parse_mode(&args(&["What is 2+2?"])), Mode::OneShot("What is 2+2?".to_string()));
     }
 }

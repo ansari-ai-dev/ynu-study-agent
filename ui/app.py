@@ -39,6 +39,8 @@ EXAMPLES = [
     "My scores: Rust 3 credits 90, Math 5 credits 70, English 2 credits 85. Calculate my GPA, "
     "then add a to-do to improve my weakest course, due in one week.",
     "What do my notes say about ownership?",
+    "My cumulative GPA is 3.0 over 60 credits and I will take 20 credits next semester. "
+    "What average do I need next semester to reach 3.2?",
     "Remember that my target GPA is 3.5.",
     "Show my to-do list.",
 ]

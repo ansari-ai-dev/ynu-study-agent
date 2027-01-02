@@ -9,7 +9,6 @@ use serde_json::Value;
 use crate::agent::message::{Message, ToolCallRequest};
 use crate::async_util::BoxFuture;
 use crate::error::AgentError;
-use crate::events::{Event, EventSink};
 use crate::llm::LlmBackend;
 
 /// A fake model that plays back a prepared script, one reply per call.
@@ -41,14 +40,4 @@ pub fn tool_call(id: &str, name: &str, args: &str) -> Message {
 
 pub fn say(text: &str) -> Result<Vec<Message>, AgentError> {
     Ok(vec![Message::Assistant(text.to_string())])
-}
-
-/// Remembers every event so a test can inspect them.
-#[derive(Default)]
-pub struct CollectSink(pub Mutex<Vec<Event>>);
-
-impl EventSink for CollectSink {
-    fn emit(&self, event: Event) {
-        self.0.lock().unwrap().push(event);
-    }
 }
